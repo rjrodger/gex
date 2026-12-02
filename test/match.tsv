@@ -159,3 +159,18 @@ a?*?b	ax?b	ax?b
 a?*?b	axyb	null
 a?*?b	axb	null
 
+# Names of members that every object has are globs like any other
+__proto__	__proto__	__proto__
+__proto__	proto	null
+__proto__		null
+__pro*	__proto__	__proto__
+*proto__	__proto__	__proto__
+__proto__?	__proto__x	__proto__x
+__proto__?	__proto__	null
+constructor	constructor	constructor
+constructor	x	null
+toString	toString	toString
+toString	x	null
+hasOwnProperty	hasOwnProperty	hasOwnProperty
+valueOf	valueOf	valueOf
+valueOf	x	null

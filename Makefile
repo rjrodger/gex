@@ -28,7 +28,9 @@ test-go:
 clean-go:
 	cd go && go clean
 
-# Publish Go module: make publish-go V=0.1.1
+# Releases are made by the Publish workflow, .github/workflows/publish.yml,
+# which publishes the npm package without a token and tags the Go module.
+# This is the local equivalent for the Go module: make publish-go V=0.1.1
 publish-go: test-go
 	@test -n "$(V)" || (echo "Usage: make publish-go V=x.y.z" && exit 1)
 	sed -i '' 's/^const Version = ".*"/const Version = "$(V)"/' go/gex.go

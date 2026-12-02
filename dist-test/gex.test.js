@@ -111,6 +111,52 @@ function s(obj) {
         obj.foo = 'bar';
         strict_1.default.equal(s({ foo: 'bar' }), s((0, __1.Gex)('foo').on(obj)));
     });
+    (0, node_test_1.test)('proto', () => {
+        // A glob that is __proto__ is a glob like any other. It was kept by
+        // assigning it to a member of that name, which sets a prototype and
+        // makes no member, so it never matched.
+        var proto = (0, __1.Gex)('__proto__');
+        strict_1.default.equal(proto.on('__proto__'), '__proto__');
+        strict_1.default.equal(proto.on('proto'), null);
+        strict_1.default.equal(proto.match('__proto__'), true);
+        strict_1.default.equal(proto.match(''), false);
+        strict_1.default.equal('' + proto, 'Gex[__proto__]');
+        strict_1.default.equal('' + proto.re(), '/^__proto__$/');
+        strict_1.default.deepEqual(Object.keys(proto.gexmap), ['__proto__']);
+        strict_1.default.equal(Object.getPrototypeOf(proto.gexmap), Object.prototype);
+        // ... also among others, and as part of a glob.
+        var some = (0, __1.Gex)(['a*', '__proto__', 'b']);
+        strict_1.default.deepEqual(some.on(['ab', '__proto__', 'c', 'b']), [
+            'ab',
+            '__proto__',
+            'b',
+        ]);
+        strict_1.default.equal('' + some, 'Gex[a*,__proto__,b]');
+        strict_1.default.deepEqual(Object.keys(some.re()), ['a*', '__proto__', 'b']);
+        strict_1.default.equal((0, __1.Gex)('__pro*').on('__proto__'), '__proto__');
+        strict_1.default.equal((0, __1.Gex)('__proto__*').on('__proto__x'), '__proto__x');
+        // A key of an object that is __proto__ is a key like any other. The
+        // object that on() gives has it as a member of its own, where it was
+        // given the value as its prototype, and so its members as if they were
+        // its own.
+        var obj = JSON.parse('{"__proto__":{"admin":true},"a":1,"b":2}');
+        var all = (0, __1.Gex)('*').on(obj);
+        strict_1.default.deepEqual(Object.keys(all), ['__proto__', 'a', 'b']);
+        strict_1.default.equal(Object.getPrototypeOf(all), Object.prototype);
+        strict_1.default.equal(all.admin, void 0);
+        strict_1.default.equal(s(all), '{"__proto__":{"admin":true},"a":1,"b":2}');
+        strict_1.default.deepEqual(Object.getOwnPropertyDescriptor(all, '__proto__'), { value: { admin: true }, writable: true, enumerable: true, configurable: true });
+        var one = (0, __1.Gex)('__proto__').on(obj);
+        strict_1.default.deepEqual(Object.keys(one), ['__proto__']);
+        strict_1.default.equal(Object.getPrototypeOf(one), Object.prototype);
+        strict_1.default.equal(one.admin, void 0);
+        var none = (0, __1.Gex)('a').on(obj);
+        strict_1.default.equal(s(none), '{"a":1}');
+        strict_1.default.equal(Object.getPrototypeOf(none), Object.prototype);
+        // Nothing is left on the objects that all others share.
+        strict_1.default.equal({}.admin, void 0);
+        strict_1.default.equal(Object.keys(Object.prototype).length, 0);
+    });
     (0, node_test_1.test)('dodgy', () => {
         strict_1.default.equal((0, __1.Gex)(null).on('aaa'), null);
         strict_1.default.equal((0, __1.Gex)(NaN).on('aaa'), null);
