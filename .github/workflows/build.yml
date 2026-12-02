@@ -29,3 +29,29 @@ jobs:
     - run: npm install
     - run: npm run build --if-present
     - run: npm test
+
+  # The Go port, which the Publish workflow builds and tests before a
+  # release: here too, so that a release is not the first to find a fault.
+  go:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go/go.mod
+        cache: false
+    - name: The Go sources are laid out as gofmt lays them out
+      run: |
+        out=$(gofmt -l .)
+        if [ -n "$out" ]; then
+          echo "not laid out as gofmt lays them out:"
+          echo "$out"
+          gofmt -d .
+          exit 1
+        fi
+      working-directory: go
+    - run: go vet ./...
+      working-directory: go
+    - run: go test ./...
+      working-directory: go
