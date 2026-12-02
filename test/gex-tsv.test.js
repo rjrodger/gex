@@ -10,7 +10,9 @@ const { Gex } = require('..')
 function loadTSV(filename) {
   const content = readFileSync(join(__dirname, filename), 'utf8')
   const rows = []
-  for (const line of content.split('\n')) {
+  // A line may end with a carriage return as well, as it does in a
+  // checkout on Windows.
+  for (const line of content.split(/\r?\n/)) {
     const trimmed = line.trim()
     if (trimmed === '' || trimmed.startsWith('#')) continue
     const cols = line.split('\t')
