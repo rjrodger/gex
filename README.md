@@ -165,13 +165,22 @@ Render as `Gex[spec1,spec2,...]`.
 
 **Why a separate library when JS has regex?** Glob syntax is shorter,
 easier to read at a glance, and easier to assemble from user-supplied
-input than a regex. `gex` is a thin compiler from glob to anchored
-regex plus a small filtering API for arrays and objects.
+input than a regex. `gex` reads a glob, matches values against it, and
+gives a small filtering API for arrays and objects. It also gives the
+anchored regex that says the same as the glob.
 
 **How the regex is built.** Specs are anchored (`^...$`); `*` becomes
 `[\s\S]*` and `?` becomes `[\s\S]`, so patterns cross newlines. `**`
 and `*?` round-trip back to literal `\*` and `\?` after escaping, so
 escaping composes correctly.
+
+**How a value is matched.** `.match()` and `.on()` do not run the
+regex. They read the glob as the pieces between its `*`s. The first
+piece must begin the value and the last must end it, and each piece
+between them is looked for from where the one before it ended. So the
+time a match takes is in proportion to the length of the value,
+whatever the glob. The answer is the one the regex from `.re()` gives:
+the tests compare the two for every small glob and value.
 
 **What `.on()` is for.** It collapses three common shapes into one
 call: "is this string a match?", "which of these strings match?", and

@@ -118,3 +118,44 @@ a*z	abcdefghijklmnopqrstuvwxyz	abcdefghijklmnopqrstuvwxyz
 a*z	az	az
 a*z	aXYZz	aXYZz
 a*z	abcdefghijklmnopqrstuvwxy	null
+# Several stars: the pieces between them come in order, without overlapping
+a*b*c	abc	abc
+a*b*c	aXbXc	aXbXc
+a*b*c	abbcc	abbcc
+a*b*c	acb	null
+a*b*c	ab	null
+a*b*c	abcd	null
+*a*a*	aa	aa
+*a*a*	xaxax	xaxax
+*a*a*	a	null
+*a*a*	xax	null
+ab*ba	abba	abba
+ab*ba	ababa	ababa
+ab*ba	aba	null
+*ab*bc*	abbc	abbc
+*ab*bc*	xabxbcx	xabxbcx
+*ab*bc*	abc	null
+*-*.json	my-file.json	my-file.json
+*-*.json	myfile.json	null
+*-*.json	my-file.yaml	null
+# Question marks beside stars
+?a*b?	xabx	xabx
+?a*b?	xaXXbx	xaXXbx
+?a*b?	xab	null
+?*	a	a
+?*	abc	abc
+*a?c*	xabcx	xabcx
+*a?c*	xacx	null
+# Escapes are read from the left: of three stars, two are a star itself
+***	*	*
+***	*a	*a
+***	a*	null
+**?	*a	*a
+**?	*	null
+*?*	?	?
+*?*	?a	?a
+*?*	a?	null
+a?*?b	ax?b	ax?b
+a?*?b	axyb	null
+a?*?b	axb	null
+

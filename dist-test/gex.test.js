@@ -188,5 +188,152 @@ function s(obj) {
         strict_1.default.equal((0, __1.Gex)(NaN).on('a'), null);
         strict_1.default.equal((0, __1.Gex)(/a/).on('a'), null);
     });
+    (0, node_test_1.test)('pieces', () => {
+        // A * takes any run of characters, none among them, and the pieces
+        // between the *s must come in order, without overlapping.
+        var yes = (glob, vals) => vals.forEach((val) => strict_1.default.equal((0, __1.Gex)(glob).match(val), true, glob + ' ' + val));
+        var no = (glob, vals) => vals.forEach((val) => strict_1.default.equal((0, __1.Gex)(glob).match(val), false, glob + ' ' + val));
+        yes('*', ['', 'a', 'abc', '*', '\n']);
+        yes('a*', ['a', 'ab', 'a*', 'aaa']);
+        no('a*', ['', 'b', 'ba']);
+        yes('*a', ['a', 'ba', 'aa']);
+        no('*a', ['', 'ab']);
+        yes('*a*', ['a', 'ba', 'ab', 'bab']);
+        no('*a*', ['', 'b', 'bb']);
+        // The first piece and the last need room for both.
+        yes('ab*ba', ['abba', 'abxba', 'ababa']);
+        no('ab*ba', ['aba', 'ab', 'ba', 'abb']);
+        yes('a*a', ['aa', 'aba', 'aaa']);
+        no('a*a', ['a', 'ab']);
+        // Each piece between is taken where it is first found.
+        yes('*ab*bc*', ['abbc', 'xabxbcx', 'ababbcbc']);
+        no('*ab*bc*', ['abc', 'bcab', 'ab', 'bc']);
+        yes('a*b*c*d', ['abcd', 'aXbXcXd', 'abcbcd', 'abbccd']);
+        no('a*b*c*d', ['acbd', 'abd', 'abcdx', 'xabcd']);
+        yes('*a*a*a*', ['aaa', 'xaxaxax', 'aaaa']);
+        no('*a*a*a*', ['aa', 'axa', '']);
+        // A ? takes one character, wherever it is in a piece.
+        yes('a?c', ['abc', 'a?c', 'a*c', 'a\nc']);
+        no('a?c', ['ac', 'abbc', 'abc ']);
+        yes('?', ['a', '?', '*']);
+        no('?', ['', 'ab']);
+        yes('*b?a?b*', ['bxaxb', 'xbxaxbx', 'bbabb']);
+        no('*b?a?b*', ['bab', 'bxab', 'baxb', '']);
+        yes('?*', ['a', 'ab', 'abc']);
+        no('?*', ['']);
+        yes('?a*b?', ['xabx', 'xaXXbx']);
+        no('?a*b?', ['ab', 'xab', 'abx']);
+        // ** is a star itself and *? a question mark itself, read from the
+        // left: of three *s the first two are the star and the third a run.
+        yes('**', ['*']);
+        no('**', ['', 'a', '**']);
+        yes('*?', ['?']);
+        no('*?', ['', 'a', 'ab', '*?']);
+        yes('***', ['*', '*a', '**']);
+        no('***', ['', 'a', 'a*']);
+        yes('****', ['**']);
+        no('****', ['*', '***', 'ab']);
+        yes('**?', ['*a', '*?', '**']);
+        no('**?', ['*', 'a*', '*ab']);
+        yes('*?*', ['?', '?a', '?ab']);
+        no('*?*', ['', 'a', 'a?']);
+        yes('?*?', ['a?', '??']);
+        no('?*?', ['?', '?a', 'a?b', 'ab']);
+        yes('a?*?b', ['ax?b', 'a??b']);
+        no('a?*?b', ['axyb', 'axb', 'ab']);
+        yes('a**b', ['a*b']);
+        no('a**b', ['ab', 'axb', 'a**b']);
+        // Characters that mean something to a regular expression are
+        // themselves, and a character is one code unit of the string.
+        yes('a.b', ['a.b']);
+        no('a.b', ['axb']);
+        yes('[a]+(b)|c$', ['[a]+(b)|c$']);
+        no('[a]+(b)|c$', ['ab', 'c']);
+        yes('\\d*', ['\\d', '\\d1']);
+        no('\\d*', ['1', 'd']);
+        yes('a b', ['a b']);
+        no('a b', ['ab', 'a  b']);
+        yes('\u{1F600}', ['\u{1F600}']);
+        yes('??', ['\u{1F600}', 'ab']);
+        no('?', ['\u{1F600}']);
+        yes('a*\ud83d', ['a\ud83d', 'ab\ud83d']);
+    });
+    (0, node_test_1.test)('as-the-regular-expression', () => {
+        // match() works from the pieces of a glob, and not by its regular
+        // expression. The two give the same answer for every glob of up to
+        // four characters over a, b, * and ? and every value of up to five.
+        var words = (max) => {
+            var out = [''];
+            var level = [''];
+            for (var n = 1; n <= max; n++) {
+                var next = [];
+                level.forEach((w) => ['a', 'b', '*', '?'].forEach((c) => next.push(w + c)));
+                out = out.concat(next);
+                level = next;
+            }
+            return out;
+        };
+        var vals = words(5);
+        var checked = 0;
+        words(4).forEach((glob) => {
+            var g = (0, __1.Gex)(glob);
+            var re = g.re();
+            vals.forEach((val) => {
+                checked++;
+                if (g.match(val) !== re.test(val)) {
+                    strict_1.default.fail(glob + ' with ' + val + ': the regular expression says ' + re.test(val));
+                }
+            });
+        });
+        strict_1.default.equal(checked, 341 * 1365);
+        // ... and for values with characters of every kind.
+        var kinds = ['a*b', '*a*', 'a?b', '?*', '*?', '**', 'a', '', '*', '*.*', 'a*b*c', '*a?c*'];
+        var texts = ['', 'a', 'ab', 'a\nb', 'a b', 'a\tb', 'a\u2028b', 'a.b', 'a*b', 'a?b', 'abc', 'xabcx',
+            '\u{1F600}', 'a\u{1F600}b', '\ud83d', 'a\u0000b', '*', '?', '**', 'a.c', 'aXbXc'];
+        kinds.forEach((glob) => {
+            var g = (0, __1.Gex)(glob);
+            var re = g.re();
+            texts.forEach((val) => {
+                strict_1.default.equal(g.match(val), re.test(val), JSON.stringify([glob, val]));
+            });
+        });
+        // A Gex of several globs takes what any of them takes.
+        var several = (0, __1.Gex)(['a*', '*b', 'c?c']);
+        strict_1.default.equal(several.match('ax'), true);
+        strict_1.default.equal(several.match('xb'), true);
+        strict_1.default.equal(several.match('cxc'), true);
+        strict_1.default.equal(several.match('xcx'), false);
+    });
+    (0, node_test_1.test)('long-values', () => {
+        // The time a match takes is in proportion to the length of the value,
+        // whatever the glob. Each of these is done in a few milliseconds.
+        var long = 'a'.repeat(200000);
+        var start = Date.now();
+        strict_1.default.equal((0, __1.Gex)('*a*a*a*a*a*a*a*a*b').match(long), false);
+        strict_1.default.equal((0, __1.Gex)('*a*a*a*a*a*a*a*a*b').match(long + 'b'), true);
+        strict_1.default.equal((0, __1.Gex)('*a*a*a*a*a*a*a*a*').match(long), true);
+        strict_1.default.equal((0, __1.Gex)('a*a*a*a*a*a*a*a*c').match(long), false);
+        strict_1.default.equal((0, __1.Gex)('*a?a?a?a?b*').match(long), false);
+        strict_1.default.equal((0, __1.Gex)('*a?a?a?a?b*').match(long + 'b'), true);
+        strict_1.default.equal((0, __1.Gex)('*aaaaaaaaaaaaaaaab*').match(long), false);
+        strict_1.default.equal((0, __1.Gex)('*-*.json').match('-'.repeat(200000)), false);
+        strict_1.default.equal((0, __1.Gex)('*-*.json').match('-'.repeat(200000) + '.json'), true);
+        strict_1.default.equal((0, __1.Gex)('*ab*ab*ab*ab*c').match('ab'.repeat(100000)), false);
+        strict_1.default.equal((0, __1.Gex)('*' + 'a*'.repeat(500)).match(long), true);
+        strict_1.default.equal((0, __1.Gex)('*' + 'a*'.repeat(500) + 'b').match(long), false);
+        strict_1.default.equal((0, __1.Gex)(['*a*a*a*b', '*a*a*a*c', 'a*a*a*a*d']).match(long), false);
+        strict_1.default.ok(Date.now() - start < 5000, 'took ' + (Date.now() - start) + ' ms');
+    });
+    (0, node_test_1.test)('shows-as-before', () => {
+        // What a Gex shows of itself is the globs and their regular
+        // expressions, as it was.
+        var g = (0, __1.Gex)(['a*', 'b']);
+        strict_1.default.deepEqual(Object.keys(g), ['desc', 'gexmap']);
+        strict_1.default.equal(s(g), '{"desc":"","gexmap":{"a*":{},"b":{}}}');
+        strict_1.default.equal('' + (0, __1.Gex)('a*b').re(), '/^a[\\s\\S]*b$/');
+        g.gexmap['c'] = /^c+$/;
+        strict_1.default.equal(g.match('ccc'), true);
+        strict_1.default.equal(g.match('cd'), false);
+    });
 });
 //# sourceMappingURL=gex.test.js.map

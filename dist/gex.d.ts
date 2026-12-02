@@ -3,6 +3,7 @@ declare class Gexer {
         [key: string]: RegExp;
     };
     desc: string;
+    private globs;
     constructor(gexspec: string | string[]);
     dodgy(obj: any): boolean;
     clean(gexexp: any): string;
