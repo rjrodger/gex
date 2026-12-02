@@ -131,6 +131,20 @@ function fits(glob: Piece[], str: string): boolean {
 // a caller puts into gexmap has no pieces here, and is run as it is.
 const globs = new WeakMap<RegExp, Piece[]>()
 
+// Give an object a member of its own. A member named __proto__ that is
+// assigned sets the object's prototype and leaves it with no such member,
+// so a glob that is __proto__ was never matched, and on() gave an object
+// the value of such a key as its prototype. Defined, it is a member like
+// any other.
+function define(obj: any, key: string, val: any) {
+  Object.defineProperty(obj, key, {
+    value: val,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  })
+}
+
 class Gexer {
   gexmap: { [key: string]: RegExp }
   desc: string = ''
@@ -145,7 +159,7 @@ class Gexer {
         let gexstr = this.clean(str)
         let re = this.re(gexstr)
 
-        this.gexmap[str] = re
+        define(this.gexmap, str, re)
         globs.set(re, pieces(gexstr))
       })
     }
@@ -204,7 +218,7 @@ class Gexer {
       for (let p in obj) {
         if (Object.prototype.hasOwnProperty.call(obj, p)) {
           if (this.match(p)) {
-            outobj[p] = obj[p]
+            define(outobj, p, obj[p])
           }
         }
       }

@@ -94,6 +94,61 @@ describe('Gex', function () {
     assert.equal(s({ foo: 'bar' }), s(Gex('foo').on(obj)))
   })
 
+  test('proto', () => {
+    // A glob that is __proto__ is a glob like any other. It was kept by
+    // assigning it to a member of that name, which sets a prototype and
+    // makes no member, so it never matched.
+    var proto = Gex('__proto__')
+    assert.equal(proto.on('__proto__'), '__proto__')
+    assert.equal(proto.on('proto'), null)
+    assert.equal(proto.match('__proto__'), true)
+    assert.equal(proto.match(''), false)
+    assert.equal('' + proto, 'Gex[__proto__]')
+    assert.equal('' + (proto as any).re(), '/^__proto__$/')
+    assert.deepEqual(Object.keys(proto.gexmap), ['__proto__'])
+    assert.equal(Object.getPrototypeOf(proto.gexmap), Object.prototype)
+
+    // ... also among others, and as part of a glob.
+    var some = Gex(['a*', '__proto__', 'b'])
+    assert.deepEqual(some.on(['ab', '__proto__', 'c', 'b']), [
+      'ab',
+      '__proto__',
+      'b',
+    ])
+    assert.equal('' + some, 'Gex[a*,__proto__,b]')
+    assert.deepEqual(Object.keys((some as any).re()), ['a*', '__proto__', 'b'])
+    assert.equal(Gex('__pro*').on('__proto__'), '__proto__')
+    assert.equal(Gex('__proto__*').on('__proto__x'), '__proto__x')
+
+    // A key of an object that is __proto__ is a key like any other. The
+    // object that on() gives has it as a member of its own, where it was
+    // given the value as its prototype, and so its members as if they were
+    // its own.
+    var obj = JSON.parse('{"__proto__":{"admin":true},"a":1,"b":2}')
+    var all = Gex('*').on(obj)
+    assert.deepEqual(Object.keys(all), ['__proto__', 'a', 'b'])
+    assert.equal(Object.getPrototypeOf(all), Object.prototype)
+    assert.equal(all.admin, void 0)
+    assert.equal(s(all), '{"__proto__":{"admin":true},"a":1,"b":2}')
+    assert.deepEqual(
+      Object.getOwnPropertyDescriptor(all, '__proto__'),
+      { value: { admin: true }, writable: true, enumerable: true, configurable: true },
+    )
+
+    var one = Gex('__proto__').on(obj)
+    assert.deepEqual(Object.keys(one), ['__proto__'])
+    assert.equal(Object.getPrototypeOf(one), Object.prototype)
+    assert.equal(one.admin, void 0)
+
+    var none = Gex('a').on(obj)
+    assert.equal(s(none), '{"a":1}')
+    assert.equal(Object.getPrototypeOf(none), Object.prototype)
+
+    // Nothing is left on the objects that all others share.
+    assert.equal(({} as any).admin, void 0)
+    assert.equal(Object.keys(Object.prototype).length, 0)
+  })
+
   test('dodgy', () => {
     assert.equal(Gex(null as any).on('aaa'), null)
     assert.equal(Gex(NaN as any).on('aaa'), null)
