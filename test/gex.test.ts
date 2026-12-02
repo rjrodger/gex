@@ -354,5 +354,36 @@ describe('Gex', function () {
     ;(g as any).gexmap['c'] = /^c+$/
     assert.equal(g.match('ccc'), true)
     assert.equal(g.match('cd'), false)
+
+    // ... also in place of one that a glob made
+    g = Gex('a')
+    assert.equal(g.match('a'), true)
+    ;(g as any).gexmap['a'] = /^b$/
+    assert.equal(g.match('a'), false)
+    assert.equal(g.match('b'), true)
+    assert.equal('' + (g as any).re(), '/^b$/')
+
+    // ... and under a name that every object has a member for.
+    ;['toString', 'constructor', 'hasOwnProperty', 'valueOf'].forEach((name) => {
+      var named = Gex('a')
+      ;(named as any).gexmap[name] = /^b$/
+      assert.equal(named.match('b'), true, name)
+      assert.equal(named.match('a'), true, name)
+      assert.equal(named.match('c'), false, name)
+    })
+
+    // A glob that is such a name is a glob like any other.
+    ;['toString', 'constructor', 'hasOwnProperty', 'valueOf'].forEach((name) => {
+      assert.equal(Gex(name).match(name), true, name)
+      assert.equal(Gex(name).match('x'), false, name)
+      assert.equal(Gex(name + '*').match(name + 'x'), true, name)
+    })
+
+    // The regular expression that re() makes for a glob given to it is
+    // not one of the Gex's own, and changes nothing.
+    g = Gex('a*')
+    assert.equal('' + (g as any).re('b?'), '/^b[\\s\\S]$/')
+    assert.equal(g.match('ab'), true)
+    assert.equal(g.match('bc'), false)
   })
 })

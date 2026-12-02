@@ -334,6 +334,31 @@ function s(obj) {
         g.gexmap['c'] = /^c+$/;
         strict_1.default.equal(g.match('ccc'), true);
         strict_1.default.equal(g.match('cd'), false);
+        // ... also in place of one that a glob made
+        g = (0, __1.Gex)('a');
+        strict_1.default.equal(g.match('a'), true);
+        g.gexmap['a'] = /^b$/;
+        strict_1.default.equal(g.match('a'), false);
+        strict_1.default.equal(g.match('b'), true);
+        strict_1.default.equal('' + g.re(), '/^b$/');
+        ['toString', 'constructor', 'hasOwnProperty', 'valueOf'].forEach((name) => {
+            var named = (0, __1.Gex)('a');
+            named.gexmap[name] = /^b$/;
+            strict_1.default.equal(named.match('b'), true, name);
+            strict_1.default.equal(named.match('a'), true, name);
+            strict_1.default.equal(named.match('c'), false, name);
+        });
+        ['toString', 'constructor', 'hasOwnProperty', 'valueOf'].forEach((name) => {
+            strict_1.default.equal((0, __1.Gex)(name).match(name), true, name);
+            strict_1.default.equal((0, __1.Gex)(name).match('x'), false, name);
+            strict_1.default.equal((0, __1.Gex)(name + '*').match(name + 'x'), true, name);
+        });
+        // The regular expression that re() makes for a glob given to it is
+        // not one of the Gex's own, and changes nothing.
+        g = (0, __1.Gex)('a*');
+        strict_1.default.equal('' + g.re('b?'), '/^b[\\s\\S]$/');
+        strict_1.default.equal(g.match('ab'), true);
+        strict_1.default.equal(g.match('bc'), false);
     });
 });
 //# sourceMappingURL=gex.test.js.map

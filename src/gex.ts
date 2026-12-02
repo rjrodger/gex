@@ -125,26 +125,28 @@ function fits(glob: Piece[], str: string): boolean {
   return true
 }
 
+// The pieces of each glob, by which match() works, kept by the regular
+// expression that a Gexer makes for the glob. The regular expression says
+// the same as the pieces, and is what gexmap holds and re() gives. One that
+// a caller puts into gexmap has no pieces here, and is run as it is.
+const globs = new WeakMap<RegExp, Piece[]>()
+
 class Gexer {
   gexmap: { [key: string]: RegExp }
   desc: string = ''
 
-  // The pieces of each glob, by which match() works. The regular
-  // expressions of gexmap say the same, and are kept for re().
-  private globs!: { [key: string]: Piece[] }
-
   constructor(gexspec: string | string[]) {
     this.gexmap = {}
-
-    // Not enumerable, so that a Gexer shows as it did.
-    Object.defineProperty(this, 'globs', { value: {}, writable: true })
 
     if (null != gexspec) {
       let gexstrs = Array.isArray(gexspec) ? gexspec : [gexspec]
 
       gexstrs.forEach((str) => {
-        this.gexmap[str] = this.re(this.clean(str))
-        this.globs[str] = pieces(this.clean(str))
+        let gexstr = this.clean(str)
+        let re = this.re(gexstr)
+
+        this.gexmap[str] = re
+        globs.set(re, pieces(gexstr))
       })
     }
   }
@@ -166,10 +168,11 @@ class Gexer {
     let gexstrs = Object.keys(this.gexmap)
 
     for (let i = 0; i < gexstrs.length && !hasmatch; i++) {
-      let glob = this.globs[gexstrs[i]]
+      let re = this.gexmap[gexstrs[i]]
+      let glob = globs.get(re)
 
       // A regular expression put into gexmap by hand has no pieces.
-      hasmatch = glob ? fits(glob, str) : !!this.gexmap[gexstrs[i]].exec(str)
+      hasmatch = glob ? fits(glob, str) : !!re.exec(str)
     }
     return hasmatch
   }
