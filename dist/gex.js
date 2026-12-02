@@ -2,6 +2,106 @@
 /* Copyright (c) 2011-2020 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Gex = Gex;
+const ONE = -1;
+const RUN = -2;
+const STAR = 42; // *
+const QUESTION = 63; // ?
+// Read a glob into its pieces, as re() reads it. First every ** is a star
+// itself. Then every * that is followed by a ? is, with it, a question
+// mark itself. The *s left over part the pieces.
+function pieces(gexstr) {
+    let read = [];
+    for (let i = 0; i < gexstr.length; i++) {
+        let code = gexstr.charCodeAt(i);
+        if (STAR === code && STAR === gexstr.charCodeAt(i + 1)) {
+            read.push(STAR);
+            i++;
+        }
+        else {
+            read.push(STAR === code ? RUN : QUESTION === code ? ONE : code);
+        }
+    }
+    let out = [];
+    let codes = [];
+    let piece = () => {
+        out.push({
+            codes,
+            text: codes.includes(ONE) ? null : String.fromCharCode(...codes),
+        });
+        codes = [];
+    };
+    for (let i = 0; i < read.length; i++) {
+        if (RUN === read[i] && ONE === read[i + 1]) {
+            codes.push(QUESTION);
+            i++;
+        }
+        else if (RUN === read[i]) {
+            piece();
+        }
+        else {
+            codes.push(read[i]);
+        }
+    }
+    piece();
+    return out;
+}
+// Whether a piece is in a string at a place. There must be room for it.
+function isat(piece, str, at) {
+    if (null !== piece.text) {
+        return str.startsWith(piece.text, at);
+    }
+    let codes = piece.codes;
+    for (let i = 0; i < codes.length; i++) {
+        if (ONE !== codes[i] && codes[i] !== str.charCodeAt(at + i)) {
+            return false;
+        }
+    }
+    return true;
+}
+// Whether a string is, from end to end, what the pieces of a glob take.
+//
+// The first piece must begin the string and the last must end it, with
+// room for both. Each piece between them is looked for from where the one
+// before it ended, and taken at the first place it is found: taking it
+// later could only leave less room for the pieces after it. So no piece is
+// looked for twice from the same place, and the work is at most the length
+// of the string times the length of the glob, whatever the glob.
+function fits(glob, str) {
+    let first = glob[0];
+    let firstlen = first.codes.length;
+    if (1 === glob.length) {
+        return str.length === firstlen && isat(first, str, 0);
+    }
+    let last = glob[glob.length - 1];
+    let end = str.length - last.codes.length;
+    if (end < firstlen || !isat(first, str, 0) || !isat(last, str, end)) {
+        return false;
+    }
+    let at = firstlen;
+    for (let p = 1; p < glob.length - 1; p++) {
+        let piece = glob[p];
+        let len = piece.codes.length;
+        if (null !== piece.text) {
+            at = str.indexOf(piece.text, at);
+            if (at < 0)
+                return false;
+        }
+        else {
+            while (at + len <= end && !isat(piece, str, at)) {
+                at++;
+            }
+        }
+        at += len;
+        if (end < at)
+            return false;
+    }
+    return true;
+}
+// The pieces of each glob, by which match() works, kept by the regular
+// expression that a Gexer makes for the glob. The regular expression says
+// the same as the pieces, and is what gexmap holds and re() gives. One that
+// a caller puts into gexmap has no pieces here, and is run as it is.
+const globs = new WeakMap();
 class Gexer {
     constructor(gexspec) {
         this.desc = '';
@@ -9,7 +109,10 @@ class Gexer {
         if (null != gexspec) {
             let gexstrs = Array.isArray(gexspec) ? gexspec : [gexspec];
             gexstrs.forEach((str) => {
-                this.gexmap[str] = this.re(this.clean(str));
+                let gexstr = this.clean(str);
+                let re = this.re(gexstr);
+                this.gexmap[str] = re;
+                globs.set(re, pieces(gexstr));
             });
         }
     }
@@ -20,12 +123,17 @@ class Gexer {
         let gexstr = '' + gexexp;
         return this.dodgy(gexexp) ? '' : gexstr;
     }
+    // Whether a value, as a string, is what any of the globs takes. The time
+    // this takes is in proportion to the length of the string.
     match(str) {
         str = '' + str;
         let hasmatch = false;
         let gexstrs = Object.keys(this.gexmap);
         for (let i = 0; i < gexstrs.length && !hasmatch; i++) {
-            hasmatch = !!this.gexmap[gexstrs[i]].exec(str);
+            let re = this.gexmap[gexstrs[i]];
+            let glob = globs.get(re);
+            // A regular expression put into gexmap by hand has no pieces.
+            hasmatch = glob ? fits(glob, str) : !!re.exec(str);
         }
         return hasmatch;
     }
